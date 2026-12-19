@@ -707,6 +707,18 @@ def test_serialize_url_non_printable(source):
         to_json(parsed))
 
 
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('url(a\\\n) b', [['error', 'bad-url'], ' ', ['ident', 'b']]),
+    ('url(\\\n)', [['error', 'bad-url']]),
+    ('url(a"\\\\)b)c', [
+        ['error', 'bad-url'], ['ident', 'b'], ['error', ')'], ['ident', 'c']]),
+    ('url(a"\\)b)c', [['error', 'bad-url'], ['ident', 'c']]),
+    ('url(a b\\29 )c', [['error', 'bad-url'], ['ident', 'c']]),
+])
+def test_bad_url(source, expected):
+    assert to_json(parse_component_value_list(source)) == expected
+
+
 def test_backslash_delim():
     source = '\\\nfoo'
     tokens = parse_component_value_list(source)

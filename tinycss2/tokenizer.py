@@ -352,6 +352,11 @@ def _consume_url(css, pos):
                 c, pos = _consume_escape(css, pos + 1)
                 chunks.append(c)
                 start_pos = pos
+            elif c == '\\':
+                # Invalid escape: backslash followed by a newline
+                value = None  # Parse error
+                pos += 1
+                break
             elif (c in
                   '"\'('
                   # https://drafts.csswg.org/css-syntax/#non-printable-character
@@ -377,11 +382,12 @@ def _consume_url(css, pos):
 
     # https://drafts.csswg.org/css-syntax/#consume-the-remnants-of-a-bad-url0
     while pos < length:
-        if css.startswith('\\)', pos):
-            pos += 2
-        elif css[pos] == ')':
+        if css[pos] == ')':
             pos += 1
             break
+        elif css[pos] == '\\' and not css.startswith('\\\n', pos):
+            # Valid escape
+            _, pos = _consume_escape(css, pos + 1)
         else:
             pos += 1
     return None, pos, ('bad-url', 'bad URL token')
