@@ -1,0 +1,48 @@
+# PostHog's fork of tinycss2
+
+This is PostHog's fork of [Kozea/tinycss2](https://github.com/Kozea/tinycss2).
+PostHog uses it to rewrite user-supplied CSS, and needs `serialize()` to give
+CSS that parses back to the same tree.
+
+## Patches
+
+The `posthog` branch is the upstream release tag PostHog pins (`v1.5.1`) plus
+these patches:
+
+- `Fix serialization of escaped e in units`: cherry-picked from upstream
+  `main` (f9a67be), not yet released.
+- `Keep blocks open around strings and URLs cut short by EOF`: `{url(x` was
+  serialized as `{url(x}`, which parses as a URL whose value is `x}`.
+- `Insert comments between more tokens that would merge`: an escaped `u`
+  followed by `+a1` gave `u+a1`, a unicode-range; the pair table now follows
+  the CSS Syntax serialization table.
+- `Escape non-printable characters in serialized URLs`.
+- `Follow the specification for bad URL tokens`: `url(a\` and a newline is a
+  bad URL, and bad URL remnants consume every valid escape.
+- `Test that serialized trees parse back to the same trees`: a round-trip
+  property test over the parsing tests and random inputs.
+
+The fork also drops upstream's PyPI release and documentation workflows, and
+pins the test workflow's actions to commit SHAs.
+
+## Tags
+
+Each release PostHog uses is an annotated tag `v<upstream version>-posthog.<N>`,
+for example `v1.5.1-posthog.1`. Tags are immutable: never move or delete one,
+because PostHog's `uv.lock` pins its commit. Fix forward with the next `N`.
+
+## Rebasing on a new upstream release
+
+```sh
+git remote add upstream https://github.com/Kozea/tinycss2.git
+git fetch upstream --tags
+git checkout -b posthog-vX.Y.Z vX.Y.Z
+git cherry-pick vOLD..vOLD-posthog.N   # the upstream tag and the last PostHog tag
+```
+
+Drop patches upstream has released, then run `python -m pytest` and
+`python -m ruff check`. Point the `posthog` branch at the result, tag it
+`vX.Y.Z-posthog.1`, and bump the tag in PostHog's `pyproject.toml`
+`[tool.uv.sources]`.
+
+PostHog does not send these patches upstream.
