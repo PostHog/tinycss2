@@ -7,7 +7,8 @@ Data structures for the CSS abstract syntax tree.
 
 from webencodings import ascii_lower
 
-from .serializer import _serialize_to, serialize_identifier, serialize_name
+from .serializer import (  # isort: skip
+    _ends_at_eof, _serialize_to, serialize_identifier, serialize_name)
 
 
 class Node:
@@ -601,7 +602,8 @@ class ParenthesesBlock(Node):
     def _serialize_to(self, write):
         write('(')
         _serialize_to(self.content, write)
-        write(')')
+        if not _ends_at_eof(self.content):
+            write(')')
 
 
 class SquareBracketsBlock(Node):
@@ -630,7 +632,8 @@ class SquareBracketsBlock(Node):
     def _serialize_to(self, write):
         write('[')
         _serialize_to(self.content, write)
-        write(']')
+        if not _ends_at_eof(self.content):
+            write(']')
 
 
 class CurlyBracketsBlock(Node):
@@ -659,7 +662,8 @@ class CurlyBracketsBlock(Node):
     def _serialize_to(self, write):
         write('{')
         _serialize_to(self.content, write)
-        write('}')
+        if not _ends_at_eof(self.content):
+            write('}')
 
 
 class FunctionBlock(Node):
@@ -706,15 +710,8 @@ class FunctionBlock(Node):
         write(serialize_identifier(self.name))
         write('(')
         _serialize_to(self.arguments, write)
-        function = self
-        while isinstance(function, FunctionBlock) and function.arguments:
-            eof_in_string = (
-                isinstance(function.arguments[-1], ParseError) and
-                function.arguments[-1].kind == 'eof-in-string')
-            if eof_in_string:
-                return
-            function = function.arguments[-1]
-        write(')')
+        if not _ends_at_eof(self.arguments):
+            write(')')
 
 
 class Declaration(Node):
@@ -814,7 +811,8 @@ class QualifiedRule(Node):
         _serialize_to(self.prelude, write)
         write('{')
         _serialize_to(self.content, write)
-        write('}')
+        if not _ends_at_eof(self.content):
+            write('}')
 
 
 class AtRule(Node):
@@ -879,8 +877,10 @@ class AtRule(Node):
         write(serialize_identifier(self.at_keyword))
         _serialize_to(self.prelude, write)
         if self.content is None:
-            write(';')
+            if not _ends_at_eof(self.prelude):
+                write(';')
         else:
             write('{')
             _serialize_to(self.content, write)
-            write('}')
+            if not _ends_at_eof(self.content):
+                write('}')

@@ -661,6 +661,28 @@ def test_serialize_e_in_unit(source):
     assert serialize(rules) == source.replace('\\45', '\\65')
 
 
+@pytest.mark.parametrize(('parse', 'source'), [
+    (parse_component_value_list, source) for source in (
+        'url(x', '"x', '{url(x', '{"x', '[url(x', '["x', '(url(x', '("x',
+        'f(url(x', 'f("x', 'f([{(url(x', '{a} [b(url(x', '{"x\\')
+] + [
+    (parse_blocks_contents, 'a:b; c:url(x'),
+    (parse_blocks_contents, 'a:b; c:f("x'),
+    (parse_blocks_contents, '@a{"x'),
+    (parse_rule_list, 'a{b:url(x'),
+    (parse_rule_list, '@a url(x'),
+    (parse_rule_list, '@a{b{c:"x'),
+    (parse_stylesheet, 'a{} b{c:[url(x'),
+])
+def test_serialize_eof_in_block(parse, source):
+    # Strings and URLs cut short by EOF keep the parse error,
+    # and blocks around them stay open.
+    parsed = parse(source)
+    serialized = serialize(parsed)
+    assert serialized == source.rstrip('\\')
+    assert to_json(parse(serialized)) == to_json(parsed)
+
+
 def test_backslash_delim():
     source = '\\\nfoo'
     tokens = parse_component_value_list(source)

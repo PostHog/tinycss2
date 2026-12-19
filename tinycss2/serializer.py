@@ -120,9 +120,35 @@ def _serialize_to(nodes, write):
                 node.value.startswith('\n')):
             write('\n')
         node._serialize_to(write)
-        if serialization_type == 'declaration':
+        if serialization_type == 'declaration' and not _ends_at_eof((node,)):
             write(';')
         previous_type = serialization_type
+
+
+def _ends_at_eof(nodes):
+    """Return whether nodes end with a string or URL cut short by EOF.
+
+    Such a token is always the last one of the parsed input, so every block
+    around it was also still open at EOF. Callers leave out the closing
+    characters of these blocks: parsing the result gives the same tree,
+    including the EOF parse error.
+
+    """
+    while nodes:
+        node = nodes[-1]
+        if node.type == 'error':
+            return node.kind in ('eof-in-string', 'eof-in-url')
+        elif node.type in ('() block', '[] block', '{} block', 'qualified-rule'):
+            nodes = node.content
+        elif node.type == 'function':
+            nodes = node.arguments
+        elif node.type == 'declaration' and not node.important:
+            nodes = node.value
+        elif node.type == 'at-rule':
+            nodes = node.prelude if node.content is None else node.content
+        else:
+            return False
+    return False
 
 
 BAD_PAIRS = set(
