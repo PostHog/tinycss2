@@ -96,9 +96,16 @@ def serialize_url(value):
         r'\C ' if c == '\f' else
         r'\(' if c == '(' else
         r'\)' if c == ')' else
+        '\\%X ' % ord(c) if c in _NON_PRINTABLE else
         c
         for c in value
     )
+
+
+# https://drafts.csswg.org/css-syntax/#non-printable-code-point
+_NON_PRINTABLE = frozenset(
+    '\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0e\x0f\x10\x11\x12\x13'
+    '\x14\x15\x16\x17\x18\x19\x1a\x1b\x1c\x1d\x1e\x1f\x7f')
 
 
 # https://drafts.csswg.org/css-syntax/#serialization-tables

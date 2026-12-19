@@ -699,6 +699,14 @@ def test_serialize_tokens_that_would_merge(parse, source):
         to_json(parsed))
 
 
+@pytest.mark.parametrize('source', [
+    'url(\\1 )', 'url(a\\7f b)', '{url(\\B ', 'f(url(\\1f'])
+def test_serialize_url_non_printable(source):
+    parsed = parse_component_value_list(source)
+    assert to_json(parse_component_value_list(serialize(parsed))) == (
+        to_json(parsed))
+
+
 def test_backslash_delim():
     source = '\\\nfoo'
     tokens = parse_component_value_list(source)
