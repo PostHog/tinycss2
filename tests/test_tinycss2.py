@@ -1,6 +1,7 @@
 import functools
 import json
 import pprint
+import random
 from pathlib import Path
 
 import pytest
@@ -717,6 +718,65 @@ def test_serialize_url_non_printable(source):
 ])
 def test_bad_url(source, expected):
     assert to_json(parse_component_value_list(source)) == expected
+
+
+def _round_trip_corpus():
+    corpus = set()
+    for filename in (
+            'component_value_list.json', 'one_component_value.json',
+            'declaration_list.json', 'one_declaration.json',
+            'blocks_contents.json', 'rule_list.json', 'one_rule.json',
+            'stylesheet.json'):
+        corpus.update(css for css, _ in load_json(filename))
+    pieces = (
+        'url(', 'u\\rl(', '\\75 rl(', 'url( ', ')', '(', '[', ']', '{', '}',
+        '"', "'", '\\', '\n', ' ', '/**/', '/*', '*/', '/', '*', ';', ':',
+        ',', '!', '!important', '@', '@a', '#', '#a', '%', '.', '+', '-', '--',
+        '-->', '<!--', '<', '<!', '>', '=', '|', '~', '^', '$', '?', 'a', 'e',
+        'E', 'u', 'U', 'u+', 'U+0-', 'u+a', 'U+??', '1', '1e', '1e+', '5', '0x',
+        'f(', 'x.png', '\\A ', '\\C ', '\\0 ', '\\1 ', '\\7f ', '\\20 ',
+        '\\22 ', '\\27 ', '\\28 ', '\\29 ', '\\2d ', '\\2f ', '\\31 ',
+        '\\55 ', '\\5c ', '\\65 ', '\\75 ', '\\110000 ', '\\\n',
+        '\\)', '\\\\', '\x01', '\x7f', '\x0b', '\f', '\r', '\0', 'é')
+    generator = random.Random(0)
+    for _ in range(5000):
+        corpus.add(''.join(
+            generator.choice(pieces) for _ in range(generator.randint(1, 12))))
+    return sorted(corpus)
+
+
+def _normalize(value):
+    # Whitespace tokens split by removed comments merge when parsed again,
+    # and dimension units are ASCII case-insensitive.
+    if isinstance(value, list):
+        normalized = []
+        for item in value:
+            item = _normalize(item)
+            if not (item == ' ' and normalized and normalized[-1] == ' '):
+                normalized.append(item)
+        if value and value[0] == 'dimension':
+            normalized[-1] = normalized[-1].lower()
+        return normalized
+    return value
+
+
+_SERIALIZABLE_ERRORS = {
+    'bad-string', 'bad-url', ')', ']', '}', 'eof-in-string', 'eof-in-url'}
+
+
+@pytest.mark.parametrize('source', _round_trip_corpus())
+@pytest.mark.parametrize('parse', [
+    parse_component_value_list, parse_blocks_contents, parse_rule_list,
+    parse_stylesheet])
+def test_serialize_round_trip(parse, source):
+    parsed = parse(source, skip_comments=True)
+    if any(node.type == 'error' and node.kind not in _SERIALIZABLE_ERRORS
+           for node in parsed):
+        # Errors from rule and declaration parsing stand for dropped content.
+        return
+    serialized = serialize(parsed)
+    assert _normalize(to_json(parse(serialized, skip_comments=True))) == (
+        _normalize(to_json(parsed)))
 
 
 def test_backslash_delim():
