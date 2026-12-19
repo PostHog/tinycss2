@@ -118,6 +118,7 @@ def _serialize_to(nodes, write):
     bad_pairs = BAD_PAIRS
     previous_type = previous_value = before_previous_type = None
     for node in nodes:
+        serialized = None
         if node.type == 'literal':
             serialization_type = node.value
         elif node.type == 'error' and node.kind == 'bad-url':
@@ -130,6 +131,8 @@ def _serialize_to(nodes, write):
             write('/**/')
         elif (before_previous_type, previous_type) == ('<', '!'):
             # "<!" followed by anything starting with "-" could make a CDO.
+            # The node is written from this string: serializing it a second
+            # time would double the work at each level of nested "<!(".
             serialized = node.serialize()
             if serialized.startswith('-'):
                 write('/**/')
@@ -137,7 +140,10 @@ def _serialize_to(nodes, write):
                 serialization_type == 'whitespace' and
                 node.value.startswith('\n')):
             write('\n')
-        node._serialize_to(write)
+        if serialized is None:
+            node._serialize_to(write)
+        else:
+            write(serialized)
         if serialization_type == 'declaration' and not _ends_at_eof((node,)):
             write(';')
         before_previous_type = previous_type

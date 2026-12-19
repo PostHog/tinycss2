@@ -779,6 +779,24 @@ def test_serialize_round_trip(parse, source):
         _normalize(to_json(parsed)))
 
 
+def test_serialize_nested_cdo_candidates_once():
+    # Each "<!" makes the serializer look at how the next node starts.
+    class CountedNode(IdentToken):
+        serialized = 0
+
+        def _serialize_to(self, write):
+            CountedNode.serialized += 1
+            super()._serialize_to(write)
+
+    nodes = [CountedNode(1, 1, 'a')]
+    for _ in range(10):
+        nodes = [
+            LiteralToken(1, 1, '<'), LiteralToken(1, 1, '!'),
+            ParenthesesBlock(1, 1, nodes)]
+    assert serialize(nodes) == '<!(' * 10 + 'a' + ')' * 10
+    assert CountedNode.serialized == 1
+
+
 def test_backslash_delim():
     source = '\\\nfoo'
     tokens = parse_component_value_list(source)
