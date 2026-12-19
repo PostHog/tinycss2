@@ -19,6 +19,8 @@ these patches:
 - `Escape non-printable characters in serialized URLs`.
 - `Follow the specification for bad URL tokens`: `url(a\` and a newline is a
   bad URL, and bad URL remnants consume every valid escape.
+- `Serialize the node after "<!" only once`: nested `<!(` made the serializer
+  double its work at each level.
 - `Test that serialized trees parse back to the same trees`: a round-trip
   property test over the parsing tests and random inputs.
 
@@ -30,6 +32,10 @@ pins the test workflow's actions to commit SHAs.
 Each release PostHog uses is an annotated tag `v<upstream version>-posthog.<N>`,
 for example `v1.5.1-posthog.1`. Tags are immutable: never move or delete one,
 because PostHog's `uv.lock` pins its commit. Fix forward with the next `N`.
+
+The package version carries the same suffix as a local version, for example
+`1.5.1+posthog.2`, so it cannot be mistaken for the PyPI release. Bump the
+version in `tinycss2/__init__.py` with each tag.
 
 ## Rebasing on a new upstream release
 
