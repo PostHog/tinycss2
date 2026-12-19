@@ -683,6 +683,22 @@ def test_serialize_eof_in_block(parse, source):
     assert to_json(parse(serialized)) == to_json(parsed)
 
 
+@pytest.mark.parametrize(('parse', 'source'), [
+    (parse_component_value_list, source) for source in (
+        '\\75 +a1', '\\55 +?', 'u/**/+a1', '\\-->', '<!\\2d -', '<!/**/-->',
+        '<!/**/-/**/-', '1/**/%', '-/**/-', '#/**/-', '1/**/-->', '-/**/-->',
+        '#/**/-->', '@/**/-->', 'a/**/url(a b)', '@/**/url(a b)')
+] + [
+    (parse_rule_list, '@a/**/b;'),
+    (parse_rule_list, '@a/**/1{}'),
+    (parse_rule_list, '@a/**/-->;'),
+])
+def test_serialize_tokens_that_would_merge(parse, source):
+    parsed = parse(source, skip_comments=True)
+    assert to_json(parse(serialize(parsed), skip_comments=True)) == (
+        to_json(parsed))
+
+
 def test_backslash_delim():
     source = '\\\nfoo'
     tokens = parse_component_value_list(source)

@@ -109,12 +109,23 @@ def _serialize_to(nodes, write):
 
     """
     bad_pairs = BAD_PAIRS
-    previous_type = None
+    previous_type = previous_value = before_previous_type = None
     for node in nodes:
-        serialization_type = (node.type if node.type != 'literal'
-                              else node.value)
-        if (previous_type, serialization_type) in bad_pairs:
+        if node.type == 'literal':
+            serialization_type = node.value
+        elif node.type == 'error' and node.kind == 'bad-url':
+            serialization_type = 'bad-url'
+        else:
+            serialization_type = node.type
+        if (previous_type, serialization_type) in bad_pairs or (
+                previous_type == 'ident' and
+                (previous_value, serialization_type) in _BAD_IDENT_PAIRS):
             write('/**/')
+        elif (before_previous_type, previous_type) == ('<', '!'):
+            # "<!" followed by anything starting with "-" could make a CDO.
+            serialized = node.serialize()
+            if serialized.startswith('-'):
+                write('/**/')
         elif previous_type == '\\' and not (
                 serialization_type == 'whitespace' and
                 node.value.startswith('\n')):
@@ -122,7 +133,9 @@ def _serialize_to(nodes, write):
         node._serialize_to(write)
         if serialization_type == 'declaration' and not _ends_at_eof((node,)):
             write(';')
+        before_previous_type = previous_type
         previous_type = serialization_type
+        previous_value = getattr(node, 'value', None)
 
 
 def _ends_at_eof(nodes):
@@ -154,19 +167,22 @@ def _ends_at_eof(nodes):
 BAD_PAIRS = set(
     [(a, b)
         for a in ('ident', 'at-keyword', 'hash', 'dimension', '#', '-', 'number')
-        for b in ('ident', 'function', 'url', 'number', 'percentage',
-                  'dimension', 'unicode-range')] +
-    [(a, b)
-        for a in ('ident', 'at-keyword', 'hash', 'dimension')
-        for b in ('-', '-->')] +
-    [(a, b)
-        for a in ('#', '-', 'number', '@')
-        for b in ('ident', 'function', 'url')] +
+        for b in ('ident', 'function', 'url', 'bad-url', 'number', 'percentage',
+                  'dimension', '-->', 'unicode-range')] +
+    [(a, '-')
+        for a in ('ident', 'at-keyword', 'hash', 'dimension', '#', '-')] +
     [(a, b)
         for a in ('unicode-range', '.', '+')
         for b in ('number', 'percentage', 'dimension')] +
-    [('@', b) for b in ('ident', 'function', 'url', 'unicode-range', '-')] +
+    [('@', b) for b in (
+        'ident', 'function', 'url', 'bad-url', 'unicode-range', '-', '-->')] +
     [('unicode-range', b) for b in ('ident', 'function', '?')] +
     [(a, '=') for a in '$*^~|'] +
-    [('ident', '() block'), ('|', '|'), ('/', '*')]
+    [('ident', '() block'), ('number', '%'), ('|', '|'), ('/', '*')]
 )
+
+
+# Identifiers that would merge with the next token: "u+a" is a unicode-range
+# and "-->" is a CDC, even when the identifier was written with escapes.
+_BAD_IDENT_PAIRS = {
+    ('u', '+'), ('U', '+'), ('--', '>')}

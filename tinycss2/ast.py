@@ -873,9 +873,9 @@ class AtRule(Node):
         self.content = content
 
     def _serialize_to(self, write):
-        write('@')
-        write(serialize_identifier(self.at_keyword))
-        _serialize_to(self.prelude, write)
+        at_keyword = AtKeywordToken(
+            self.source_line, self.source_column, self.at_keyword)
+        _serialize_to([at_keyword, *self.prelude], write)
         if self.content is None:
             if not _ends_at_eof(self.prelude):
                 write(';')
