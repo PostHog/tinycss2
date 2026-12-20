@@ -21,6 +21,11 @@ these patches:
   bad URL, and bad URL remnants consume every valid escape.
 - `Serialize the node after "<!" only once`: nested `<!(` made the serializer
   double its work at each level.
+- `Read unicode ranges only on request`: `u+1Furl(#/*)` was a unicode-range
+  and a URL, but a browser reads an identifier, a dimension and a block whose
+  comment hides the text after it. `parse_component_value_list` now gives
+  what a browser reads, and `unicode_ranges=True` gives the old tokens for
+  the value of a `unicode-range` descriptor.
 - `Test that serialized trees parse back to the same trees`: a round-trip
   property test over the parsing tests and random inputs.
 
