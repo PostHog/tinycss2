@@ -26,6 +26,18 @@ these patches:
   comment hides the text after it. `parse_component_value_list` now gives
   what a browser reads, and `unicode_ranges=True` gives the old tokens for
   the value of a `unicode-range` descriptor.
+- `Keep the text of unicode ranges when serializing`: `U+0020-007F` came out
+  as `U/**/+0020/**/-007F`, and Chromium drops a `unicode-range` descriptor
+  that holds a comment. A sign already keeps a number apart from an
+  identifier or a number before it, so no comment goes there. With
+  `unicode_ranges=True` an escaped `u` followed by `+a1` now serializes as
+  `u+a1`, which that mode reads as a unicode-range. Chromium drops a
+  `unicode-range` descriptor written with an escaped `u`, such as
+  `\75 +26`, but reads the `u+26` that it serializes to.
+- `Escape e in units only before an exponent`: `U+0020-007E` came out as
+  `U+0020-007\65 `, and browsers drop a `unicode-range` descriptor that
+  holds an escape. A unit like `e` or `e-ff` is no exponent and needs no
+  escape. A unit like `e2` or `e-2` still gets one.
 - `Test that serialized trees parse back to the same trees`: a round-trip
   property test over the parsing tests and random inputs.
 

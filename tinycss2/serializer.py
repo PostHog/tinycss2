@@ -125,7 +125,9 @@ def _serialize_to(nodes, write):
             serialization_type = 'bad-url'
         else:
             serialization_type = node.type
-        if (previous_type, serialization_type) in bad_pairs or (
+        if _sign_keeps_apart(previous_type, node):
+            pass
+        elif (previous_type, serialization_type) in bad_pairs or (
                 previous_type == 'ident' and
                 (previous_value, serialization_type) in _BAD_IDENT_PAIRS):
             write('/**/')
@@ -149,6 +151,21 @@ def _serialize_to(nodes, write):
         before_previous_type = previous_type
         previous_type = serialization_type
         previous_value = getattr(node, 'value', None)
+
+
+def _sign_keeps_apart(previous_type, node):
+    """Return whether the sign of a number keeps it apart from the last token.
+
+    An identifier ends before a ``+`` and a number ends before any sign.
+    Without a comment there, ``U+0020-007F`` keeps its text, and a browser
+    only reads a ``unicode-range`` descriptor from text with no comments.
+
+    """
+    if node.type not in ('number', 'percentage', 'dimension'):
+        return False
+    sign = node.representation[0]
+    return (previous_type == 'ident' and sign == '+') or (
+        previous_type == 'number' and sign in '+-')
 
 
 def _ends_at_eof(nodes):
@@ -195,7 +212,6 @@ BAD_PAIRS = set(
 )
 
 
-# Identifiers that would merge with the next token: "u+a" is a unicode-range
-# and "-->" is a CDC, even when the identifier was written with escapes.
-_BAD_IDENT_PAIRS = {
-    ('u', '+'), ('U', '+'), ('--', '>')}
+# An identifier that would merge with the next token: "-->" is a CDC, even
+# when the identifier was written with escapes.
+_BAD_IDENT_PAIRS = {('--', '>')}

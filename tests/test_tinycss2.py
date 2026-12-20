@@ -704,6 +704,19 @@ def test_serialize_tokens_that_would_merge(parse, source):
 
 
 @pytest.mark.parametrize('source', [
+    'U+0020-007F', 'u+4??', 'U+26', 'U+0-10FFFF', 'u+12-34', 'U+1e3-1e4',
+    'U+0e00-0e7f', 'U+4E00-9FFF', 'u+a0-ff', 'U+0025-00FF,u+4??',
+    'U+0020-007E', 'u+2e', 'U+1e-ff', 'U+1e??'])
+def test_serialize_keeps_unicode_range_text(source):
+    for parse in (parse_component_value_list, parse_stylesheet):
+        css = source if parse is parse_component_value_list else (
+            '@font-face{unicode-range:%s}' % source)
+        parsed = parse(css)
+        assert serialize(parsed) == css
+        assert to_json(parse(serialize(parsed))) == to_json(parsed)
+
+
+@pytest.mark.parametrize('source', [
     'url(\\1 )', 'url(a\\7f b)', '{url(\\B ', 'f(url(\\1f'])
 def test_serialize_url_non_printable(source):
     parsed = parse_component_value_list(source)
