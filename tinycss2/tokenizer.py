@@ -14,7 +14,8 @@ _NUMBER_RE = re.compile(r'[-+]?([0-9]*\.)?[0-9]+([eE][+-]?[0-9]+)?')
 _HEX_ESCAPE_RE = re.compile(r'([0-9A-Fa-f]{1,6})[ \n\t]?')
 
 
-def parse_component_value_list(css, skip_comments=False):
+def parse_component_value_list(css, skip_comments=False,
+                                unicode_ranges=False):
     """Parse a list of component values.
 
     :type css: :obj:`str`
@@ -24,6 +25,13 @@ def parse_component_value_list(css, skip_comments=False):
         Ignore CSS comments.
         The return values (and recursively its blocks and functions)
         will not contain any :class:`~tinycss2.ast.Comment` object.
+    :type unicode_ranges: :obj:`bool`
+    :param unicode_ranges:
+        Read ``u+26`` and similar text as a
+        :class:`~tinycss2.ast.UnicodeRangeToken`.
+        Browsers only do that in the value of a ``unicode-range`` descriptor.
+        Everywhere else they read an identifier, a number or dimension and
+        delimiters, which is what the default gives.
     :returns: A list of :term:`component values`.
 
     """
@@ -55,7 +63,8 @@ def parse_component_value_list(css, skip_comments=False):
             value = css[token_start_pos:pos]
             tokens.append(WhitespaceToken(line, column, value))
             continue
-        elif (c in 'Uu' and pos + 2 < length and css[pos + 1] == '+' and
+        elif (unicode_ranges and c in 'Uu' and pos + 2 < length and
+              css[pos + 1] == '+' and
               css[pos + 2] in '0123456789abcdefABCDEF?'):
             start, end, pos = _consume_unicode_range(css, pos + 2)
             tokens.append(UnicodeRangeToken(line, column, start, end))

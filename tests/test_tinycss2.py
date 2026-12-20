@@ -111,7 +111,8 @@ SKIP = {'skip_comments': True, 'skip_whitespace': True}
 
 @json_test()
 def test_component_value_list(input):
-    return parse_component_value_list(input, skip_comments=True)
+    return parse_component_value_list(
+        input, skip_comments=True, unicode_ranges=True)
 
 
 @json_test()
@@ -594,8 +595,10 @@ def test_stylesheet_bytes(kwargs):
 
 @json_test(filename='component_value_list.json')
 def test_serialization(css):
-    parsed = parse_component_value_list(css, skip_comments=True)
-    return parse_component_value_list(serialize(parsed), skip_comments=True)
+    parsed = parse_component_value_list(
+        css, skip_comments=True, unicode_ranges=True)
+    return parse_component_value_list(
+        serialize(parsed), skip_comments=True, unicode_ranges=True)
 
 
 def test_skip():
@@ -777,6 +780,23 @@ def test_serialize_round_trip(parse, source):
     serialized = serialize(parsed)
     assert _normalize(to_json(parse(serialized, skip_comments=True))) == (
         _normalize(to_json(parsed)))
+
+
+@pytest.mark.parametrize(('source', 'expected'), [
+    ('U+26', [['ident', 'U'], ['number', '+26', 26, 'integer']]),
+    ('u+??', [['ident', 'u'], '+', '?', '?']),
+    ('u+a-f', [['ident', 'u'], '+', ['ident', 'a-f']]),
+    # A browser reads no URL here, so the comment hides what follows it.
+    ('u+1Furl(#/*) url(x)', [
+        ['ident', 'u'], ['dimension', '+1', 1, 'integer', 'Furl'],
+        ['()', '#']]),
+])
+def test_unicode_range_only_on_request(source, expected):
+    parsed = parse_component_value_list(source, skip_comments=True)
+    assert to_json(parsed) == expected
+    with_ranges = parse_component_value_list(
+        source, skip_comments=True, unicode_ranges=True)
+    assert with_ranges[0].type == 'unicode-range'
 
 
 def test_serialize_nested_cdo_candidates_once():
