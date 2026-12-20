@@ -5,6 +5,8 @@ Data structures for the CSS abstract syntax tree.
 """
 
 
+import re
+
 from webencodings import ascii_lower
 
 from .serializer import (  # isort: skip
@@ -498,6 +500,9 @@ class PercentageToken(Node):
         write('%')
 
 
+_EXPONENT = re.compile('[eE][+-]?[0-9]')
+
+
 class DimensionToken(Node):
     """A :diagram:`dimension-token`.
 
@@ -567,9 +572,11 @@ class DimensionToken(Node):
 
     def _serialize_to(self, write):
         write(self.representation)
-        # Disambiguate with scientific notation
+        # Disambiguate with scientific notation: "1e2" and "1e-2" are numbers.
+        # A unit like "e" or "e-a" is no exponent, and stays as it is so that
+        # the unicode range "U+0020-007E" keeps its text.
         unit = self.unit
-        if unit[0] in 'eE' and (len(unit) == 1 or unit[1] in '+-0123456789'):
+        if _EXPONENT.match(unit):
             write('\\65 ')
             write(serialize_name(unit[1:]))
         else:
